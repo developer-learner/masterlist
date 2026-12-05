@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Master List</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Master List">
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 1rem;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    #capture-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.5rem;
+      font-size: 1rem;
+    }
+    button {
+      padding: 0.4rem 0.8rem;
+      margin-top: 0.5rem;
+    }
+    #status-message {
+      min-height: 1.2em;
+    }
+    #task-list {
+      list-style: none;
+      padding: 0;
+    }
+    #task-list li {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid #ddd;
+    }
+    .new-mark {
+      background: #e0e0ff;
+      border-radius: 4px;
+      padding: 0.1rem 0.4rem;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <input id="capture-input" data-testid="capture-input" type="text" autofocus autocomplete="off" enterkeyhint="done" placeholder="What's on your mind?">
+  <button id="capture-save" data-testid="capture-save" disabled>Save</button>
+  <p id="status-message" data-testid="status-message" aria-live="polite"></p>
+  <div>
+    <span id="new-count" data-testid="new-count">0</span> new
+    <button id="review-all" data-testid="review-all" disabled>Mark all reviewed</button>
+  </div>
+  <ul id="task-list" data-testid="task-list"></ul>
+  <button id="export-btn" data-testid="export-btn">Export</button>
+  <label>Import <input id="import-input" data-testid="import-input" type="file" accept=".json,application/json"></label>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="backup.js"></script>
+</body>
+</html>
