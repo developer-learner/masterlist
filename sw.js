@@ -1,5 +1,5 @@
-const CACHE_NAME = "masterlist-v1";
-const APP_FILES = ["./", "index.html", "app.js", "store.js", "backup.js", "manifest.webmanifest"];
+const CACHE_NAME = "everything-v6";
+const APP_FILES = ["./", "index.html", "base.css", "ui.css", "app.js", "backup.js", "store.js", "manifest.webmanifest", "frog.png", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

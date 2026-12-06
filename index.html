@@ -2,59 +2,101 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Master List</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Everything</title>
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="ui.css">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Master List">
-  <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      padding: 1rem;
-      max-width: 600px;
-      margin: 0 auto;
-    }
-    #capture-input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 0.5rem;
-      font-size: 1rem;
-    }
-    button {
-      padding: 0.4rem 0.8rem;
-      margin-top: 0.5rem;
-    }
-    #status-message {
-      min-height: 1.2em;
-    }
-    #task-list {
-      list-style: none;
-      padding: 0;
-    }
-    #task-list li {
-      padding: 0.5rem 0;
-      border-bottom: 1px solid #ddd;
-    }
-    .new-mark {
-      background: #e0e0ff;
-      border-radius: 4px;
-      padding: 0.1rem 0.4rem;
-      font-size: 0.8rem;
-    }
-  </style>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Everything">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
 </head>
 <body>
-  <input id="capture-input" data-testid="capture-input" type="text" autofocus autocomplete="off" enterkeyhint="done" placeholder="What's on your mind?">
-  <button id="capture-save" data-testid="capture-save" disabled>Save</button>
-  <p id="status-message" data-testid="status-message" aria-live="polite"></p>
-  <div>
-    <span id="new-count" data-testid="new-count">0</span> new
-    <button id="review-all" data-testid="review-all" disabled>Mark all reviewed</button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="appicon" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0b47a8"/><circle cx="236" cy="276" r="128" fill="none" stroke="#fff" stroke-width="40"/><circle cx="372" cy="134" r="40" fill="#fff"/></symbol>
+</svg>
+<div class="phone" id="screens" data-testid="screens" data-screen="everything">
+  <div class="track" id="track">
+    <section class="page past" id="screen-past" data-testid="screen-past" data-screen-name="past" aria-label="Past" inert>
+      <header>
+        <h1 id="past-title" data-testid="past-title">Past</h1>
+      </header>
+      <main id="past-list" data-testid="past-list"></main>
+      <button class="edge" id="go-everything" data-testid="go-everything" data-go="everything">Go to Everything</button>
+    </section>
+    <section class="page now" id="screen-everything" data-testid="screen-everything" data-screen-name="everything" aria-label="Everything">
+      <header>
+        <div class="tleft">
+          <div class="brand">
+            <h1><button id="app-title" data-testid="app-title" class="logo" aria-describedby="tagline">Everything</button></h1>
+            <div class="tagline" id="tagline" data-testid="tagline">Everything on your mind</div>
+          </div>
+        </div>
+        <div class="hright">
+          <button class="icon" id="more-btn" data-testid="more-btn" aria-label="More options" aria-haspopup="menu" aria-expanded="false">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </button>
+        </div>
+      </header>
+      <main id="task-list" data-testid="task-list"></main>
+      <div class="slider" id="slider">
+        <form id="capture-bar" data-testid="capture-bar" autocomplete="off">
+          <input id="capture-input" data-testid="capture-input" type="text" placeholder="What's on your mind?" aria-label="New task" enterkeyhint="done" autofocus autocomplete="off">
+          <button class="send" id="capture-save" data-testid="capture-save" type="submit" aria-label="Save task" disabled>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </form>
+        <div class="grip" id="grip" aria-hidden="true"></div>
+      </div>
+      <button class="edge" id="go-past" data-testid="go-past" data-go="past">Go to Past</button>
+      <button class="edge" id="go-day" data-testid="go-day" data-go="day">Go to Day list</button>
+    </section>
+    <section class="page day" id="day-screen" data-testid="day-screen" data-screen-name="day" aria-label="Day list" inert>
+      <header>
+        <h1 id="day-title" data-testid="day-title">Day list</h1>
+      </header>
+      <main>
+        <div id="day-list" data-testid="day-list"></div>
+        <button class="clearday" id="clear-day" data-testid="clear-day" aria-label="Clear day, send the rest back to Everything" disabled>Clear day</button>
+      </main>
+      <div class="frogdock" id="frog-dock" data-testid="frog-dock" data-empty="true" aria-label="Frog box">
+        <img id="frog-badge" data-testid="frog-badge" class="frogbadge" src="frog.png" alt="Frog">
+      </div>
+      <button class="edge" id="day-go-everything" data-testid="day-go-everything" data-go="everything">Go to Everything</button>
+    </section>
   </div>
-  <ul id="task-list" data-testid="task-list"></ul>
-  <button id="export-btn" data-testid="export-btn">Export</button>
-  <label>Import <input id="import-input" data-testid="import-input" type="file" accept=".json,application/json"></label>
-  <script type="module" src="app.js"></script>
-  <script type="module" src="backup.js"></script>
+  <div class="menu" id="more-menu" data-testid="more-menu" role="menu" hidden>
+    <button role="menuitem" id="review-all" data-testid="review-all" disabled>Mark all reviewed</button>
+    <button role="menuitem" id="export-btn" data-testid="export-btn">Back up</button>
+    <button role="menuitem" id="restore-btn" data-testid="restore-btn">Restore from backup</button>
+    <button role="menuitem" id="help-btn" data-testid="help-btn">How it works</button>
+  </div>
+  <input id="import-input" data-testid="import-input" type="file" accept=".json,application/json" hidden>
+  <div class="sheet" id="help-sheet" data-testid="help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+    <div class="card">
+      <div class="head"><svg aria-hidden="true"><use href="#appicon"/></svg><div><h2 id="help-title">How it works</h2><p class="sub">Everything on your mind, out of your head.</p></div></div>
+      <dl>
+        <dt>Add</dt><dd>Type in the bar at the bottom and tap the arrow.</dd>
+        <dt>Date</dt><dd>Press and hold a task to see when you saved it.</dd>
+        <dt>Day list</dt><dd>Swipe a task right to put it on today's short list: up to four tasks.</dd>
+        <dt>Frog</dt><dd>The frog waits in its box at the bottom right of the Day list. Drag it onto the task that matters most today. Drag it onto another task to move it, or back into its box to take it off.</dd>
+        <dt>Clear day</dt><dd>At the bottom of the Day list. Sends whatever is left back to Everything.</dd>
+        <dt>Take off</dt><dd>Swipe a task left, on any list, and it moves to Past. If you slip, tap the curved arrow that appears at the top for a few seconds.</dd>
+        <dt>Screens</dt><dd>Past is to the left, the Day list to the right. Slide the screen sideways: from its edge, from empty space, or along the typing bar (a quick tap on the bar starts typing). Swipe a task right in Past to put it back.</dd>
+        <dt>Blue dot</dt><dd>New since you last reviewed. Grey dot: already reviewed.</dd>
+      </dl>
+      <button class="close" id="help-close" data-testid="help-close">Got it</button>
+    </div>
+  </div>
+  <div class="toast" id="toast" data-testid="toast" role="status" hidden>
+    <span id="status-message" data-testid="status-message"></span>
+    <button id="undo-btn" data-testid="undo-btn" aria-label="Undo" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  </div>
+</div>
+<script type="module" src="app.js"></script>
+<script type="module" src="backup.js"></script>
 </body>
 </html>

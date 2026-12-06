@@ -1,5 +1,10 @@
 import { exportData, importData } from "./store.js";
 
+// Messages go to the pill drawn by app.js.
+function showToast(message) {
+  window.dispatchEvent(new CustomEvent("everything:message", { detail: message }));
+}
+
 function formatDate() {
   const now = new Date();
   const year = now.getFullYear();
@@ -14,9 +19,13 @@ document.getElementById("export-btn").addEventListener("click", () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `masterlist-export-${formatDate()}.json`;
+  a.download = `everything-backup-${formatDate()}.json`;
   a.click();
   URL.revokeObjectURL(url);
+});
+
+document.getElementById("restore-btn").addEventListener("click", () => {
+  document.getElementById("import-input").click();
 });
 
 document.getElementById("import-input").addEventListener("change", async (e) => {
@@ -31,11 +40,10 @@ document.getElementById("import-input").addEventListener("change", async (e) => 
     const text = await file.text();
     const parsed = JSON.parse(text);
     const count = importData(parsed);
-    document.getElementById("status-message").textContent = `Imported ${count} tasks.`;
+    showToast(count === 1 ? "Restored 1 task." : `Restored ${count} tasks.`);
     window.dispatchEvent(new Event("masterlist:changed"));
   } catch {
-    document.getElementById("status-message").textContent =
-      "Import failed — that file is not a masterlist export.";
+    showToast("Restore failed — that file is not an Everything backup.");
   } finally {
     input.value = "";
   }
