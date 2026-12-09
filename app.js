@@ -3,7 +3,7 @@
 // store.js; backup.js handles Back up / Restore.
 import {
   listTasks, listPast, listDay, addTask, markAllReviewed, moveToPast, putBack,
-  moveToDay, moveDayToPast, clearDay, restoreDay, setFrog, takeOffFrog,
+  moveToDay, moveDayToPast, moveDayToEverything, restoreDay, setFrog, takeOffFrog,
   getTask, restoreTask, DAY_LIMIT,
 } from "./store.js";
 
@@ -47,14 +47,17 @@ function actions(x, ctx) {
   if (ctx === "past") return srButton("put-back", "back", x.id, "Put back on Everything");
   return (x.day === "frog"
     ? srButton("take-frog-off", "unfrog", x.id, "Take the frog off")
-    : srButton("give-frog", "frog", x.id, "Give this the frog")) + srButton("move-past", "daypast", x.id, "Move to Past");
+    : srButton("give-frog", "frog", x.id, "Give this the frog")) +
+    srButton("day-back", "dayback", x.id, "Put back on Everything") + srButton("move-past", "daypast", x.id, "Move to Past");
 }
 function rowHtml(x, ctx) {
   const isNew = ctx === "now" && !x.reviewed;
   const dotClass = ctx === "past" ? "dot gone" : ctx === "day" ? "dot seen" : isNew ? "dot" : "dot seen";
-  const uL = ctx === "past" ? "" : '<div class="under u-left" aria-hidden="true">← Past</div>';
+  const uL = ctx === "past" ? "" : ctx === "day" ? '<div class="under u-left" aria-hidden="true">← Everything</div>'
+    : '<div class="under u-left" aria-hidden="true">← Past</div>';
   const uR = ctx === "now" ? '<div class="under u-right" aria-hidden="true">Day list →</div>'
-    : ctx === "past" ? '<div class="under u-right" aria-hidden="true">Everything →</div>' : "";
+    : ctx === "past" ? '<div class="under u-right" aria-hidden="true">Everything →</div>'
+    : '<div class="under u-right" aria-hidden="true">Past →</div>';
   const frog = ctx === "day" && x.day === "frog";
   const label = x.text + (isNew ? ", new" : "") + (frog ? ", your frog" : "");
   const badge = frog ? '<img class="rowfrog" data-testid="row-frog" src="frog.png" alt="" aria-hidden="true">' : "";
@@ -76,7 +79,6 @@ function render() {
   $("task-list").innerHTML = now.length ? grouped(now, "created_at", "now") : empty("Your list is clear");
   $("past-list").innerHTML = past.length ? grouped(past, "past_at", "past") : empty("Nothing in Past");
   $("day-list").innerHTML = day.length ? "<ul>" + day.map((x) => rowHtml(x, "day")).join("") + "</ul>" : empty("Nothing planned yet");
-  $("clear-day").disabled = day.length === 0;
   $("frog-dock").dataset.empty = day.some((x) => x.day === "frog") ? "false" : "true";
   $("review-all").disabled = !now.some((x) => !x.reviewed);
 }
@@ -125,6 +127,7 @@ function withUndo(id, move, message) {
 const toPast = (id) => withUndo(id, moveToPast, "Moved to Past: ");
 const backToList = (id) => withUndo(id, putBack, "Back on Everything: ");
 const dayToPast = (id) => withUndo(id, moveDayToPast, "Moved to Past: ");
+const dayBack = (id) => withUndo(id, moveDayToEverything, "Back on Everything: ");
 function dayFull() { return listDay().length >= DAY_LIMIT; }
 function toDay(id) {
   if (dayFull()) { render(); toast("Day list is full: four tasks."); return false; }
@@ -142,11 +145,6 @@ function unFrog() {
   const records = safely(() => takeOffFrog());
   render();
   if (records && records.length) toast("Frog back in its box", restoreAll(records));
-}
-function doClearDay() {
-  const records = safely(() => clearDay());
-  render();
-  if (records && records.length) toast("Cleared the day", restoreAll(records));
 }
 
 // ---------- capture ----------
@@ -247,15 +245,13 @@ $("app-title").addEventListener("click", () => {
   tagTimer = setTimeout(() => { $("tagline").classList.remove("on"); l.classList.remove("shine"); }, 3500);
 });
 
-// ---------- screen-reader actions and Clear day ----------
+// ---------- screen-reader actions ----------
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-act]");
   if (a) {
     const id = a.dataset.id;
-    ({ day: toDay, past: toPast, back: backToList, daypast: dayToPast, frog: makeFrog, unfrog: unFrog })[a.dataset.act](id);
-    return;
+    ({ day: toDay, past: toPast, back: backToList, daypast: dayToPast, dayback: dayBack, frog: makeFrog, unfrog: unFrog })[a.dataset.act](id);
   }
-  if (e.target.closest("#clear-day")) doClearDay();
 });
 
 // ---------- gestures: hold = date; row swipe = move; edge or empty space = change screen ----------
@@ -285,10 +281,12 @@ function showTip(li, x, ctx) {
   clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 5600);
 }
 const EDGE = 20;
-const rowDirs = { now: { left: "past", right: "day" }, past: { right: "back" }, day: { left: "daypast" } };
+// The Day list is the CEO's own call (2026-12-09): left sends a task back to
+// Everything (the screen on its left), right takes it off into Past.
+const rowDirs = { now: { left: "past", right: "day" }, past: { right: "back" }, day: { left: "dayback", right: "daypast" } };
 const ctxOf = (el) => { const p = el.closest(".page").dataset.screenName; return p === "everything" ? "now" : p; };
 phone.addEventListener("pointerdown", (e) => {
-  if (e.target.closest("header,form,.slider,.menu,.sheet,.toast,.clearday,[data-act],.frogbadge,.rowfrog,.frogdock,.edge")) return;
+  if (e.target.closest("header,form,.slider,.menu,.sheet,.toast,[data-act],.frogbadge,.rowfrog,.frogdock,.edge")) return;
   const pr = phone.getBoundingClientRect(), x = e.clientX - pr.left;
   const atEdge = x < EDGE || x > pr.width - EDGE;
   const side = x < EDGE ? "right" : x > pr.width - EDGE ? "left" : null;
@@ -338,7 +336,7 @@ function endGesture() {
     if (act && Math.abs(s.dx) > Math.min(120, row.offsetWidth * 0.35)) {
       if (act === "day" && dayFull()) { reset(); toast("Day list is full: four tasks."); return; }
       row.style.transform = `translateX(${s.dx < 0 ? -110 : 110}%)`;
-      const run = { past: toPast, back: backToList, day: toDay, daypast: dayToPast }[act];
+      const run = { past: toPast, back: backToList, day: toDay, daypast: dayToPast, dayback: dayBack }[act];
       setTimeout(() => run(s.id), 230);
     } else reset();
   } else {

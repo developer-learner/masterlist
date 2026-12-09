@@ -239,6 +239,25 @@ export function moveDayToPast(id) {
   return false;
 }
 
+export function moveDayToEverything(id) {
+  const tasks = readTasks();
+  for (const task of tasks) {
+    if (
+      task.id === id &&
+      task.deleted === false &&
+      task.day !== null &&
+      task.past_at === null
+    ) {
+      task.day = null;
+      task.day_at = null;
+      task.updated_at = nowISO();
+      writeTasks(tasks);
+      return true;
+    }
+  }
+  return false;
+}
+
 export function moveToPast(id) {
   const tasks = readTasks();
   for (const task of tasks) {
