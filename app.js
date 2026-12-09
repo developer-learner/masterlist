@@ -45,7 +45,8 @@ function clockText(msSpent) {
   const s = Math.floor(msSpent / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(r).padStart(2, "0");
 }
-const todayText = () => new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+// One line, "Wed, 9 Dec" (CEO).
+const todayText = () => { const d = new Date(); return d.toLocaleDateString("en-US", { weekday: "short" }) + ", " + d.getDate() + " " + d.toLocaleDateString("en-US", { month: "short" }); };
 
 // ---------- drawing ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -436,7 +437,14 @@ phone.addEventListener("keydown", (e) => {
 // ---------- frog drag: pick up the frog, drop it on a Day task or back in its box ----------
 let fd = null;
 const frogOut = () => $("frog-dock").dataset.empty === "false";
+// The box is small and sits top right, so it catches a drop on or just
+// around it (24 px of slack), whichever way the frog is held.
+function nearDock(x, y) {
+  const r = $("frog-dock").getBoundingClientRect(), pad = 24;
+  return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+}
 function frogTarget(x, y) {
+  if (nearDock(x, y)) return $("frog-dock");
   const el = document.elementFromPoint(x, y);
   if (!el) return null;
   const dock = el.closest("#frog-dock");
