@@ -53,7 +53,7 @@ li[data-held=true] .when{opacity:1}
 /* Day list: dark in both modes; the frog is an image you drag */
 .day .txt{color:var(--dayink)}
 .day .empty{color:var(--daygreen)}
-.day .u-left,.day .u-right{background:#2c2c31;color:#a1a1a6}
+.day .u-left{background:#18233a;color:#4c9bff}.day .u-right{background:#2c2c31;color:#a1a1a6}
 .day .row,.day .frogdock{background:var(--daybg)}
 .day .when{color:var(--daygreen)}
 .day .dot.seen{background:var(--daygreen);opacity:1}
