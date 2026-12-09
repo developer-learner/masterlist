@@ -440,3 +440,120 @@ export function importData(data) {
   writeTasks(tasks);
   return added;
 }
+// ---------- Day list "on it" state (CEO design, 2026-12-09) ----------
+// Kept apart from the task records so the task format and backups are
+// unchanged: which Day task is "on it" (and since when), the time already
+// spent on each Day task, and which Day tasks are done (and when). Entries
+// for tasks no longer on the Day list are dropped on every read.
+export const DAY_STATE_KEY = "masterlist.daystate.v1";
+
+function emptyDayState() {
+  return { active: null, spent: {}, done: {} };
+}
+
+function cleanDayState(raw, dayIds) {
+  const state = emptyDayState();
+  if (raw === null || typeof raw !== "object") return state;
+  const a = raw.active;
+  if (a && typeof a === "object" && dayIds.has(a.id) && typeof a.since === "string") {
+    state.active = { id: a.id, since: a.since };
+  }
+  for (const [id, v] of Object.entries(raw.spent || {})) {
+    if (dayIds.has(id) && Number.isFinite(v) && v > 0) state.spent[id] = Math.floor(v);
+  }
+  for (const [id, v] of Object.entries(raw.done || {})) {
+    if (dayIds.has(id) && typeof v === "string") state.done[id] = v;
+  }
+  if (state.active && state.done[state.active.id]) state.active = null;
+  return state;
+}
+
+export function getDayState() {
+  const dayIds = new Set(listDay().map((t) => t.id));
+  const raw = localStorage.getItem(DAY_STATE_KEY);
+  if (raw === null) return emptyDayState();
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    console.warn("Day state unreadable, starting fresh:", e);
+    return emptyDayState();
+  }
+  return cleanDayState(parsed, dayIds);
+}
+
+function writeDayState(state) {
+  localStorage.setItem(DAY_STATE_KEY, JSON.stringify(state));
+}
+
+// Milliseconds spent on a Day task, counting the running stretch.
+export function timeSpent(state, id, nowMs) {
+  let total = state.spent[id] || 0;
+  if (state.active && state.active.id === id) {
+    total += Math.max(0, nowMs - Date.parse(state.active.since));
+  }
+  return total;
+}
+
+function pauseActive(state, nowMs) {
+  if (!state.active) return;
+  const id = state.active.id;
+  state.spent[id] = timeSpent(state, id, nowMs);
+  state.active = null;
+}
+
+// Puts a Day task "on it": its clock runs, any other running clock pauses.
+// Returns the state from before the change (for Undo), or false.
+export function startOnIt(id) {
+  const before = getDayState();
+  if (!listDay().some((t) => t.id === id) || before.done[id]) return false;
+  if (before.active && before.active.id === id) return false;
+  const state = getDayState();
+  const now = Date.now();
+  pauseActive(state, now);
+  state.active = { id, since: new Date(now).toISOString() };
+  writeDayState(state);
+  return before;
+}
+
+// Marks a Day task done: its clock stops and it stays on the Day list.
+// Returns the state from before the change (for Undo), or false.
+export function markDone(id) {
+  const before = getDayState();
+  if (!listDay().some((t) => t.id === id) || before.done[id]) return false;
+  const state = getDayState();
+  const now = Date.now();
+  if (state.active && state.active.id === id) pauseActive(state, now);
+  state.done[id] = new Date(now).toISOString();
+  writeDayState(state);
+  return before;
+}
+
+export function restoreDayState(state) {
+  const dayIds = new Set(listDay().map((t) => t.id));
+  writeDayState(cleanDayState(state, dayIds));
+  return true;
+}
+
+// The next day, done tasks leave the Day list for Past, keeping the moment
+// they were done. Returns how many moved.
+export function tidyDay(startOfTodayMs) {
+  const state = getDayState();
+  const old = Object.entries(state.done).filter(([, at]) => Date.parse(at) < startOfTodayMs);
+  if (old.length === 0) return 0;
+  const tasks = readTasks();
+  const now = nowISO();
+  let moved = 0;
+  for (const [id, at] of old) {
+    const task = tasks.find((t) => t.id === id && t.deleted === false && t.day !== null && t.past_at === null);
+    if (!task) continue;
+    task.past_at = at;
+    task.day = null;
+    task.day_at = null;
+    task.updated_at = now;
+    moved++;
+  }
+  writeTasks(tasks);
+  writeDayState(cleanDayState(state, new Set(listDay().map((t) => t.id))));
+  return moved;
+}

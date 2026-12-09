@@ -58,9 +58,14 @@
       <header>
         <h1 id="day-title" data-testid="day-title">Day list</h1>
       </header>
+      <div class="dayprog" id="day-progress" data-testid="day-progress" hidden>
+        <div class="ptext"><span id="day-done" data-testid="day-done"></span><span id="day-to-go" data-testid="day-to-go"></span></div>
+        <div class="segs" id="day-dashes" aria-hidden="true"></div>
+      </div>
       <main>
         <div id="day-list" data-testid="day-list"></div>
       </main>
+      <div class="daydate" id="day-date" data-testid="day-date" aria-hidden="true"></div>
       <div class="frogdock" id="frog-dock" data-testid="frog-dock" data-empty="true" aria-label="Frog box">
         <img id="frog-badge" data-testid="frog-badge" class="frogbadge" src="frog.png" alt="Frog">
       </div>
@@ -80,7 +85,7 @@
       <dl>
         <dt>Add</dt><dd>Type in the bar at the bottom and tap the arrow.</dd>
         <dt>Date</dt><dd>Press and hold a task to see when you saved it.</dd>
-        <dt>Day list</dt><dd>Swipe a task right on Everything to put it on today's short list: up to four tasks. On the Day list, swipe a task left to send it back to Everything.</dd>
+        <dt>Day list</dt><dd>Swipe a task right on Everything to put it on today's short list: up to four tasks. On the Day list, swipe a task left to send it back to Everything. Press and hold a task when you start it: its timer runs. Hold it again to mark it done.</dd>
         <dt>Frog</dt><dd>The frog waits in its box at the bottom right of the Day list. Drag it onto the task that matters most today. Drag it onto another task to move it, or back into its box to take it off.</dd>
         <dt>Take off</dt><dd>Swipe a task left on Everything, or right on the Day list, and it moves to Past. If you slip, tap the curved arrow that appears at the top for a few seconds.</dd>
         <dt>Screens</dt><dd>Past is to the left, the Day list to the right. Slide the screen sideways: from its edge, from empty space, or along the typing bar (a quick tap on the bar starts typing). Swipe a task right in Past to put it back.</dd>

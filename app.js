@@ -5,6 +5,7 @@ import {
   listTasks, listPast, listDay, addTask, markAllReviewed, moveToPast, putBack,
   moveToDay, moveDayToPast, moveDayToEverything, restoreDay, setFrog, takeOffFrog,
   getTask, restoreTask, DAY_LIMIT,
+  getDayState, startOnIt, markDone, restoreDayState, tidyDay, timeSpent,
 } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -37,6 +38,15 @@ function when(ts) {
   return d.toLocaleDateString([], { day: "numeric", month: "short", year }) + ", " + t;
 }
 
+// The Day list's "on it" state (which task is running, times, done marks),
+// read fresh on every render; `asking` is the task whose "Done?" is open.
+let dayState = { active: null, spent: {}, done: {} }, asking = null;
+function clockText(msSpent) {
+  const s = Math.floor(msSpent / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(r).padStart(2, "0");
+}
+const todayText = () => new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
 // ---------- drawing ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function srButton(testid, act, id, label) {
@@ -45,7 +55,9 @@ function srButton(testid, act, id, label) {
 function actions(x, ctx) {
   if (ctx === "now") return srButton("put-on-day", "day", x.id, "Put on Day list") + srButton("move-past", "past", x.id, "Move to Past");
   if (ctx === "past") return srButton("put-back", "back", x.id, "Put back on Everything");
-  return (x.day === "frog"
+  const on = dayState.active && dayState.active.id === x.id, done = !!dayState.done[x.id];
+  return (done ? "" : on ? srButton("mark-done", "markdone", x.id, "Mark done") : srButton("on-it", "onit", x.id, "Start: I'm on it")) +
+    (x.day === "frog"
     ? srButton("take-frog-off", "unfrog", x.id, "Take the frog off")
     : srButton("give-frog", "frog", x.id, "Give this the frog")) +
     srButton("day-back", "dayback", x.id, "Put back on Everything") + srButton("move-past", "daypast", x.id, "Move to Past");
@@ -59,13 +71,20 @@ function rowHtml(x, ctx) {
     : ctx === "past" ? '<div class="under u-right" aria-hidden="true">Everything →</div>'
     : '<div class="under u-right" aria-hidden="true">Past →</div>';
   const frog = ctx === "day" && x.day === "frog";
-  const label = x.text + (isNew ? ", new" : "") + (frog ? ", your frog" : "");
+  const on = ctx === "day" && dayState.active && dayState.active.id === x.id;
+  const done = ctx === "day" && !!dayState.done[x.id];
+  const spentMs = ctx === "day" ? timeSpent(dayState, x.id, Date.now()) : 0;
+  const label = x.text + (isNew ? ", new" : "") + (frog ? ", your frog" : "") + (on ? ", on it" : "") + (done ? ", done" : "");
   const badge = frog ? '<img class="rowfrog" data-testid="row-frog" src="frog.png" alt="" aria-hidden="true">' : "";
-  return `<li data-testid="task-item" data-id="${esc(x.id)}"${frog ? ' data-frog="true"' : ""}>${uL}${uR}` +
+  const clock = on ? `<span class="clock" data-testid="task-timer"><span class="live" aria-hidden="true"></span><span class="time">${clockText(spentMs)}</span></span>`
+    : ctx === "day" && spentMs >= 1000 ? `<span class="clock spent" data-testid="task-timer"><span class="time">${clockText(spentMs)}</span></span>` : "";
+  const ask = ctx === "day" && asking === x.id
+    ? '<div class="ask" data-testid="done-ask"><b>Done?</b><button type="button" class="ask-no" data-testid="done-no" data-ask="no">No</button><button type="button" class="ask-yes" data-testid="done-yes" data-ask="yes">Yes</button></div>' : "";
+  return `<li data-testid="task-item" data-id="${esc(x.id)}"${frog ? ' data-frog="true"' : ""}${on ? ' data-on="true"' : ""}${done ? ' data-done="true"' : ""}>${uL}${uR}` +
     `<div class="row" tabindex="0" aria-label="${esc(label)}">` +
     `<span class="${dotClass}" data-testid="task-bullet" data-new="${isNew}" aria-hidden="true"></span>` +
-    `<span class="txt" data-testid="task-text">${esc(x.text)}</span>${badge}` +
-    `<span class="when" data-testid="task-date"></span></div>${actions(x, ctx)}</li>`;
+    `<span class="txt" data-testid="task-text">${esc(x.text)}</span>${badge}${clock}` +
+    `<span class="when" data-testid="task-date"></span></div>${ask}${actions(x, ctx)}</li>`;
 }
 function grouped(list, field, ctx) {
   const sod = startOfToday();
@@ -76,10 +95,18 @@ function grouped(list, field, ctx) {
 const empty = (text) => `<div class="empty" data-testid="empty-state">${text}</div>`;
 function render() {
   const now = listTasks(), past = listPast(), day = listDay();
+  dayState = getDayState();
+  if (asking && !(dayState.active && dayState.active.id === asking)) asking = null;
   $("task-list").innerHTML = now.length ? grouped(now, "created_at", "now") : empty("Your list is clear");
   $("past-list").innerHTML = past.length ? grouped(past, "past_at", "past") : empty("Nothing in Past");
   $("day-list").innerHTML = day.length ? "<ul>" + day.map((x) => rowHtml(x, "day")).join("") + "</ul>" : empty("Nothing planned yet");
   $("frog-dock").dataset.empty = day.some((x) => x.day === "frog") ? "false" : "true";
+  const doneCount = day.filter((x) => dayState.done[x.id]).length, left = day.length - doneCount;
+  $("day-progress").hidden = day.length === 0;
+  $("day-done").textContent = doneCount + " of " + day.length + " done";
+  $("day-to-go").textContent = left ? left + " to go" : "all done";
+  $("day-dashes").innerHTML = day.map((_, i) => `<i${i < doneCount ? ' class="on"' : ""}></i>`).join("");
+  $("day-date").textContent = todayText();
   $("review-all").disabled = !now.some((x) => !x.reviewed);
 }
 
@@ -135,6 +162,49 @@ function toDay(id) {
   return true;
 }
 function restoreAll(records) { return () => restoreDay(records); }
+// "On it": one Day task's clock runs at a time; Undo puts the clocks back.
+function startTask(id) {
+  const t = getTask(id);
+  if (!t) return;
+  asking = null;
+  const before = safely(() => startOnIt(id));
+  render();
+  if (before) toast("On it: " + t.text, () => restoreDayState(before));
+}
+function finishTask(id) {
+  const t = getTask(id);
+  asking = null;
+  if (!t) { render(); return; }
+  const before = safely(() => markDone(id));
+  render();
+  if (before) toast("Done: " + t.text, () => restoreDayState(before));
+}
+// Holding a Day task starts it; holding the running task asks "Done?".
+function dayHold(id) {
+  const ds = getDayState();
+  if (ds.done[id]) return;
+  if (ds.active && ds.active.id === id) { asking = id; render(); return; }
+  startTask(id);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ask]");
+  if (!b) return;
+  const id = asking;
+  if (b.dataset.ask === "yes" && id) finishTask(id); else { asking = null; render(); }
+});
+// Done tasks move to Past the next day; checked at start, on return, and each minute.
+let lastDay = startOfToday();
+function tidyUp() {
+  lastDay = startOfToday();
+  const moved = safely(() => tidyDay(lastDay));
+  if (moved) render();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { tidyUp(); render(); } });
+setInterval(() => {
+  if (startOfToday() !== lastDay) { tidyUp(); render(); return; }
+  const li = document.querySelector('#day-list [data-on="true"]');
+  if (li) { const t = li.querySelector(".clock .time"); if (t) t.textContent = clockText(timeSpent(dayState, li.dataset.id, Date.now())); }
+}, 1000);
 function makeFrog(id) {
   const x = getTask(id);
   const records = safely(() => setFrog(id));
@@ -250,11 +320,11 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-act]");
   if (a) {
     const id = a.dataset.id;
-    ({ day: toDay, past: toPast, back: backToList, daypast: dayToPast, dayback: dayBack, frog: makeFrog, unfrog: unFrog })[a.dataset.act](id);
+    ({ day: toDay, past: toPast, back: backToList, daypast: dayToPast, dayback: dayBack, frog: makeFrog, unfrog: unFrog, onit: startTask, markdone: finishTask })[a.dataset.act](id);
   }
 });
 
-// ---------- gestures: hold = date; row swipe = move; edge or empty space = change screen ----------
+// ---------- gestures: hold = date (Day list: on it / Done?); row swipe = move; edge or empty space = change screen ----------
 let g = null, tipTimer = 0, swapTimer = 0, fadeSwapTimer = 0;
 function hideTip() {
   document.querySelectorAll('[data-testid="task-item"][data-held]').forEach((li) => {
@@ -286,7 +356,7 @@ const EDGE = 20;
 const rowDirs = { now: { left: "past", right: "day" }, past: { right: "back" }, day: { left: "dayback", right: "daypast" } };
 const ctxOf = (el) => { const p = el.closest(".page").dataset.screenName; return p === "everything" ? "now" : p; };
 phone.addEventListener("pointerdown", (e) => {
-  if (e.target.closest("header,form,.slider,.menu,.sheet,.toast,[data-act],.frogbadge,.rowfrog,.frogdock,.edge")) return;
+  if (e.target.closest("header,form,.slider,.menu,.sheet,.toast,.ask,[data-act],.frogbadge,.rowfrog,.frogdock,.edge")) return;
   const pr = phone.getBoundingClientRect(), x = e.clientX - pr.left;
   const atEdge = x < EDGE || x > pr.width - EDGE;
   const side = x < EDGE ? "right" : x > pr.width - EDGE ? "left" : null;
@@ -295,7 +365,13 @@ phone.addEventListener("pointerdown", (e) => {
     const li = row.parentElement, ctx = ctxOf(row), id = li.dataset.id;
     g = { kind: "row", row, li, id, ctx, x0: e.clientX, y0: e.clientY, dx: 0, mode: null, pid: e.pointerId };
     row.classList.remove("anim");
-    g.hold = setTimeout(() => { if (g && !g.mode) { g.mode = "hold"; const t = getTask(id); if (t) showTip(li, t, ctx); } }, 450);
+    if (ctx === "day" && !dayState.done[id]) li.classList.add("arming");
+    g.hold = setTimeout(() => {
+      if (!g || g.mode) return;
+      g.mode = "hold"; li.classList.remove("arming");
+      if (ctx === "day") { dayHold(id); return; }
+      const t = getTask(id); if (t) showTip(li, t, ctx);
+    }, 450);
   } else {
     g = { kind: "page", x0: e.clientX, y0: e.clientY, dx: 0, mode: null, pid: e.pointerId, w: pr.width, side };
   }
@@ -305,9 +381,9 @@ phone.addEventListener("pointermove", (e) => {
   const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
   if (!g.mode) {
     if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-      g.mode = "swipe"; clearTimeout(g.hold);
+      g.mode = "swipe"; clearTimeout(g.hold); if (g.li) g.li.classList.remove("arming");
       try { phone.setPointerCapture(g.pid); } catch (err) { console.warn("swipe capture failed", err); }
-    } else if (Math.abs(dy) > 10) { clearTimeout(g.hold); g = null; return; } else return;
+    } else if (Math.abs(dy) > 10) { clearTimeout(g.hold); if (g.li) g.li.classList.remove("arming"); g = null; return; } else return;
   }
   if (g.mode !== "swipe") return;
   if (g.kind === "row") {
@@ -326,6 +402,7 @@ function endGesture() {
   if (!g) return;
   clearTimeout(g.hold);
   const s = g; g = null;
+  if (s.li) s.li.classList.remove("arming");
   if (s.kind === "page" && !s.mode && s.side) { const to = pageDirs[page][s.side]; if (to) goPage(to); return; }
   if (s.mode !== "swipe") return;
   if (s.kind === "row") {
@@ -352,7 +429,8 @@ phone.addEventListener("keydown", (e) => {
   if (!row || (e.key !== "Enter" && e.key !== " ")) return;
   e.preventDefault();
   const li = row.parentElement, t = getTask(li.dataset.id);
-  if (t) showTip(li, t, ctxOf(row));
+  if (!t) return;
+  if (ctxOf(row) === "day") dayHold(t.id); else showTip(li, t, ctxOf(row));
 });
 
 // ---------- frog drag: pick up the frog, drop it on a Day task or back in its box ----------
@@ -412,6 +490,7 @@ phone.addEventListener("pointercancel", (e) => {
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Offline mode unavailable:", err));
 }
+tidyUp();
 render();
 goPage(page, true);
 requestAnimationFrame(() => requestAnimationFrame(() => track.classList.remove("drag")));

@@ -37,7 +37,7 @@
 .toast button{border:0;background:none;color:inherit;font:inherit;padding:0 16px;min-height:44px;min-width:56px;display:grid;place-items:center;cursor:pointer;border-radius:22px}
 .toast.out{opacity:0;transition:opacity .5s}
 .phone[data-screen=past] .toast{--qbg:light-dark(#e2e2e7,#2c2c2e);--qfg:light-dark(#6c6c72,#a1a1a6)}
-.phone[data-screen=day] .toast{--qbg:#2e2e34;--qfg:#f4f4f6}
+.phone[data-screen=day] .toast{--qbg:light-dark(#1f3866,#1c1c1e);--qfg:#ffffff}
 @keyframes tin{from{opacity:0}to{opacity:1}}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.toast{animation:none}.toast.out{transition:none}.logo.shine{animation:none;background:none;color:var(--accent)}.tagline{transition:none}}
