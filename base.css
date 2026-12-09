@@ -2,7 +2,7 @@
 :root{color-scheme:light dark;
   --bg:light-dark(#f2f2f7,#000);--paper:light-dark(#fff,#1c1c1e);--ink:light-dark(#111,#f2f2f7);
   --soft:light-dark(#6b6b70,#9a9aa0);--faint:light-dark(#a3a3a8,#6c6c70);--hair:light-dark(#e3e3e8,#2c2c2e);
-  --pastbg:light-dark(#ededf0,#1a1a1c);--daybg:#17171a;--backdrop:light-dark(#cfcfd5,#000);--daygreen:#f4f4f6;--dayink:#ececef;--dayhair:#2c2c31;--tint:light-dark(#eef3fc,#18233a);
+  --pastbg:light-dark(#ededf0,#1a1a1c);--daybg:#17171a;--backdrop:light-dark(#cfcfd5,#000);--daygreen:#ffffff;--dayink:#ffffff;--dayhair:#2c2c31;--tint:light-dark(#eef3fc,#18233a);
   --accent:light-dark(#0a64d8,#4c9bff);--brand:light-dark(#0b47a8,#3a7bf0);--btn:light-dark(#111,#f2f2f7);--onbtn:light-dark(#fff,#111)}
 html{font-size:17px}
 @supports (font:-apple-system-body){html{font:-apple-system-body}}
@@ -56,7 +56,7 @@ li[data-held=true] .when{opacity:1}
 .day .u-left{background:#2c2c31;color:#a1a1a6}
 .day .row,.day .frogdock{background:var(--daybg)}
 .day .when{color:var(--daygreen)}
-.day .dot.seen{background:var(--daygreen);opacity:.85}
+.day .dot.seen{background:var(--daygreen);opacity:1}
 .day li{border-bottom-color:var(--dayhair)}
 .day li[data-frog=true] .txt{font-weight:600}
 .day main{padding-bottom:110px}
