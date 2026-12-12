@@ -241,6 +241,11 @@ const PAGES = ["past", "everything", "day"];
 const pageDirs = { past: { left: "everything" }, everything: { right: "past", left: "day" }, day: { right: "everything" } };
 let page = "everything";
 const baseX = (i) => -i * phone.clientWidth;
+// A slide turns the screen past 12% of its width, or on a quick flick of
+// 30 px or more (CEO, 2026-12-12): the last 100 ms of movement gives the speed.
+function trackVel(o, x) { const t = performance.now(); o.samples = (o.samples || []).filter((p) => t - p.t < 100); o.samples.push({ x, t }); }
+function flickVel(o) { const a = (o.samples || [])[0], b = (o.samples || []).slice(-1)[0]; return a && b && b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0; }
+function turns(o, dx, w) { const v = flickVel(o); return Math.abs(dx) > w * 0.12 || (Math.abs(dx) >= 30 && Math.abs(v) > 0.3 && Math.sign(v) === Math.sign(dx)); }
 function goPage(p, instant = false) {
   page = p;
   const i = PAGES.indexOf(p);
@@ -269,7 +274,7 @@ document.addEventListener("pointerdown", (e) => {
 document.addEventListener("pointermove", (e) => {
   if (!sd || e.pointerId !== sd.pid) return;
   const dx = e.clientX - sd.x0, dy = e.clientY - sd.y0;
-  sd.maxMove = Math.max(sd.maxMove, Math.abs(dx), Math.abs(dy));
+  sd.maxMove = Math.max(sd.maxMove, Math.abs(dx), Math.abs(dy)); trackVel(sd, e.clientX);
   if (!sd.slide && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) sd.slide = true;
   if (!sd.slide) return;
   const d = pageDirs[page];
@@ -280,7 +285,7 @@ document.addEventListener("pointermove", (e) => {
 function endSlide(e) {
   if (!sd || e.pointerId !== sd.pid) return;
   const s = sd; sd = null;
-  if (s.slide) { const to = pageDirs[page][s.dx < 0 ? "left" : "right"]; goPage(to && Math.abs(s.dx) > s.w * 0.22 ? to : page); return; }
+  if (s.slide) { const to = pageDirs[page][s.dx < 0 ? "left" : "right"]; goPage(to && turns(s, s.dx, s.w) ? to : page); return; }
   if (s.maxMove >= 12) return;
   const gb = save.getBoundingClientRect();
   if (!save.disabled && e.clientX >= gb.left && e.clientX <= gb.right) { $("capture-bar").requestSubmit(); return; }
@@ -380,6 +385,7 @@ phone.addEventListener("pointerdown", (e) => {
 phone.addEventListener("pointermove", (e) => {
   if (!g || e.pointerId !== g.pid) return;
   const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+  if (g.kind === "page") trackVel(g, e.clientX);
   if (!g.mode) {
     if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
       g.mode = "swipe"; clearTimeout(g.hold); if (g.li) g.li.classList.remove("arming");
@@ -419,7 +425,7 @@ function endGesture() {
     } else reset();
   } else {
     const to = pageDirs[page][s.dx < 0 ? "left" : "right"];
-    goPage(to && Math.abs(s.dx) > s.w * 0.22 ? to : page);
+    goPage(to && turns(s, s.dx, s.w) ? to : page);
   }
 }
 phone.addEventListener("pointerup", endGesture);
