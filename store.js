@@ -1,4 +1,6 @@
 export const STORAGE_KEY = "masterlist.tasks.v1";
+export const HISTORY_KEY = "masterlist.history.v1";
+export const EVENT_TYPES = ["created","day_in","day_out","past","back"];
 export const DAY_LIMIT = 4;
 
 function normalize(r) {
@@ -22,12 +24,15 @@ function readTasks() {
 }
 
 function writeTasks(tasks) {
+  const oldTasks = readTasks();
+  const state = getDayState();
   const normalized = tasks.map(normalize);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
   } catch (e) {
     throw e;
   }
+  logChanges(oldTasks, normalized, state);
 }
 
 function nowISO() {
@@ -309,6 +314,126 @@ export function restoreTask(record) {
   return false;
 }
 
+function seedEvents(t) {
+  const events = [{ type: "created", at: t.created_at }];
+  if (t.day !== null && t.past_at === null) {
+    events.push({ type: "day_in", at: t.day_at || t.created_at });
+  }
+  if (t.past_at !== null) {
+    events.push({ type: "past", at: t.past_at });
+  }
+  return events;
+}
+
+function loadHistory(tasks) {
+  const raw = localStorage.getItem(HISTORY_KEY);
+  if (raw === null) {
+    const h = {};
+    for (const t of tasks) {
+      if (t.deleted !== true) {
+        h[t.id] = seedEvents(t);
+      }
+    }
+    return h;
+  }
+  return JSON.parse(raw);
+}
+
+function saveHistory(h) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(h));
+  } catch (e) {
+    console.warn("Task history not saved:", e);
+  }
+}
+
+function logChanges(oldTasks, newTasks, state) {
+  const h = loadHistory(oldTasks);
+  const at = nowISO();
+  let changed = false;
+  for (const t of newTasks) {
+    if (t.deleted === true) continue;
+    const o = oldTasks.find((ot) => ot.id === t.id);
+    if (!o || o.deleted === true) {
+      if (!(t.id in h)) {
+        h[t.id] = seedEvents(t);
+        changed = true;
+      }
+    } else {
+      if (!(t.id in h)) {
+        h[t.id] = seedEvents(o);
+      }
+      if (o.day === null && t.day !== null) {
+        h[t.id].push({ type: "day_in", at });
+        changed = true;
+      }
+      if (o.day !== null && t.day === null) {
+        h[t.id].push({
+          type: "day_out",
+          at,
+          timer_ms: timeSpent(state, t.id, Date.now()),
+          done_at: state.done[t.id] || null,
+        });
+        changed = true;
+      }
+      if (o.past_at === null && t.past_at !== null) {
+        h[t.id].push({ type: "past", at });
+        changed = true;
+      }
+      if (o.past_at !== null && t.past_at === null) {
+        h[t.id].push({ type: "back", at });
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    saveHistory(h);
+  }
+}
+
+export function getHistory(id) {
+  const tasks = readTasks();
+  const task = tasks.find((t) => t.id === id && t.deleted !== true);
+  if (!task) return [];
+  const h = loadHistory(tasks);
+  return h[id] || seedEvents(task);
+}
+
+export function taskSummary(id, nowMs = Date.now()) {
+  const tasks = readTasks();
+  const task = tasks.find((t) => t.id === id && t.deleted !== true);
+  if (!task) return null;
+  const events = getHistory(id);
+  let start = null;
+  let day_ms = 0;
+  let timer_ms = 0;
+  let day_visits = 0;
+  for (const ev of events) {
+    if (ev.type === "day_in") {
+      start = Date.parse(ev.at);
+      day_visits++;
+    } else if (ev.type === "day_out") {
+      if (start !== null) {
+        day_ms += Date.parse(ev.at) - start;
+        start = null;
+      }
+      timer_ms += ev.timer_ms || 0;
+    }
+  }
+  if (task.day !== null && task.past_at === null && start !== null) {
+    day_ms += nowMs - start;
+    timer_ms += timeSpent(getDayState(), id, nowMs);
+  }
+  return {
+    created_at: task.created_at,
+    past_at: task.past_at,
+    created_to_past_ms: task.past_at ? Date.parse(task.past_at) - Date.parse(task.created_at) : null,
+    day_ms,
+    timer_ms,
+    day_visits,
+  };
+}
+
 export function exportData() {
   const tasks = readTasks().filter((t) => t.deleted === false);
   tasks.sort((a, b) => {
@@ -316,11 +441,18 @@ export function exportData() {
     if (diff !== 0) return diff;
     return tasks.indexOf(b) - tasks.indexOf(a);
   });
+  const allForHistory = readTasks();
+  const h = loadHistory(allForHistory);
+  const history = {};
+  for (const t of tasks) {
+    history[t.id] = h[t.id] || seedEvents(t);
+  }
   return {
     format: "masterlist",
     version: 2,
     exported_at: nowISO(),
     tasks,
+    history,
   };
 }
 
@@ -388,7 +520,40 @@ export function importData(data) {
     }
   }
 
+  if (data.history !== undefined) {
+    if (data.history === null || typeof data.history !== "object" || Array.isArray(data.history)) {
+      throw new Error("not a masterlist export");
+    }
+  }
+
   const tasks = readTasks();
+
+  if (data.history !== undefined) {
+    const h = loadHistory(tasks);
+    for (const incoming of data.tasks) {
+      if (incoming.deleted === true) continue;
+      const existingIdx = tasks.findIndex(
+        (t) => t.id === incoming.id && t.deleted === false
+      );
+      if (existingIdx !== -1) continue;
+      const incomingHistory = data.history[incoming.id];
+      if (
+        Array.isArray(incomingHistory) &&
+        incomingHistory.every(
+          (ev) =>
+            ev !== null &&
+            typeof ev === "object" &&
+            EVENT_TYPES.includes(ev.type) &&
+            typeof ev.at === "string" &&
+            ev.at !== ""
+        )
+      ) {
+        h[incoming.id] = incomingHistory;
+      }
+    }
+    saveHistory(h);
+  }
+
   let added = 0;
 
   for (const incoming of data.tasks) {
